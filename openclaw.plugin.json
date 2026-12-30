@@ -1,0 +1,16 @@
+{
+  "id": "wechat-openclaw",
+  "name": "WeChat iLink",
+  "categories": ["channels"],
+  "channels": ["wechat-openclaw"],
+  "configSchema": {"type":"object","properties":{},"additionalProperties":false},
+  "channelConfigs": {
+    "wechat-openclaw": {
+      "schema": {
+        "type":"object",
+        "properties":{"verifyPin":{"type":"boolean"},"enabled":{"type":"boolean"},"stateDir":{"type":"string","minLength":1}},
+        "additionalProperties":false
+      }
+    }
+  }
+}
