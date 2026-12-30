@@ -9,7 +9,8 @@
     "login": "node main.js login",
     "start": "node main.js start",
     "test": "node --test",
-    "check": "tsc --allowJs --checkJs --noEmit --skipLibCheck --module nodenext --target es2024 index.js"
+    "check": "tsc --allowJs --checkJs --noEmit --skipLibCheck --module nodenext --target es2024 index.js",
+    "check:plugin": "node scripts/check-plugin.js"
   },
   "dependencies": {
     "qrcode-terminal": "^0.12.0"

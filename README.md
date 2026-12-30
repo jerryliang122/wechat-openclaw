@@ -43,3 +43,18 @@ OpenClaw 原生渠道插件，直接使用[腾讯 iLink 协议](https://github.c
 固定使用 final 模式。Gateway 请求关闭流式输出，只取已完成响应中最后一条候选助手消息的文本，合并为一条微信回复。忽略工具调用、推理项及标注为 commentary 的进度。若 Gateway 将过程和答案混在同一段普通文本中，服务无法区分两者。
 
 处理前尝试显示“正在输入”，发送结束或失败后尝试取消。输入状态可能提前消失。Gateway 请求超过 180 秒、执行失败或没有最终文本时，仅发送一条提示。超时后任务仍可能在后台继续。微信发送失败时不会再追加错误消息。
+
+## GitHub Actions
+
+向 main 推送、提交或更新 Pull Request 时，CI 自动执行。也可在 Actions → CI → Run workflow 手动运行。工作流只需要仓库读取权限，无需微信或模型凭据，不会发布 npm 包。
+
+在 Linux 上使用 Node.js 24.24.0 可复现检查。
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run check
+npm test
+npm run check:plugin
+```
+
+最后一步将 npm 包解压到临时目录，使用临时 OpenClaw 配置验证插件加载与渠道注册。此检查不进行真实微信登录或模型调用。
