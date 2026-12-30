@@ -1,6 +1,5 @@
 {
   "name": "wechat-openclaw",
-  "private": true,
   "type": "module",
   "engines": {
     "node": ">=24.16.0 <25 || >=26.1.0"
@@ -40,5 +39,14 @@
     "main.js",
     "login.js",
     "openclaw.plugin.json"
-  ]
+  ],
+  "description": "OpenClaw channel for private WeChat iLink text messages with QR login and final-only replies",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jerryliang122/wechat-openclaw.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
 }

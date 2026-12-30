@@ -58,3 +58,27 @@ npm run check:plugin
 ```
 
 最后一步将 npm 包解压到临时目录，使用临时 OpenClaw 配置验证插件加载与渠道注册。此检查不进行真实微信登录或模型调用。
+
+## npm 自动发版
+
+[Publish npm](https://github.com/jerryliang122/wechat-openclaw/actions/workflows/publish.yml) 手动运行仅演练，在通过类型检查、测试、安装包加载和 npm 发布预演后，保留 npm-package 构件 14 天。普通 main 提交不发布。只有推送与 package.json 版本完全匹配的稳定版标签（如 v0.1.1），且提交已进入 main，才会公开发布同一份已测试的 tgz。未启用预发布版本。
+
+### 首次启用
+
+1. 若 npm 尚无此包，在可信终端登录有发布权的 npm 账号。下载 main 最新成功演练的 npm-package 构件并解压，核对包名、版本和内容。首次发布 0.1.0 可执行 `npm publish ./wechat-openclaw-0.1.0.tgz --access public --ignore-scripts`，按提示完成双重验证。该版本只能发布一次。
+2. 在 npm 包 Settings → Trusted Publisher 选择 GitHub Actions，填写所有者 `jerryliang122`、仓库 `wechat-openclaw` 和工作流文件名 `publish.yml`，Environment 留空，允许直接执行 `npm publish`。无需在仓库保存 npm token。按 [npm 文档](https://docs.npmjs.com/trusted-publishers/)，新配置需在两天内成功发布以完成验证，建议在下次发布前配置。
+3. 限制版本标签的创建和修改权限，仅授权可信发布者。
+
+### 后续稳定版
+
+在与远端同步的本地 main 分支执行以下命令。若通过 PR 合并版本变更，请在合并后的 main 提交上创建标签。
+
+```sh
+npm version patch --no-git-tag-version
+git add package.json package-lock.json
+git commit -m "Bump npm patch version"
+git push origin main
+tag="v$(node -p 'require("./package.json").version')"
+git tag "$tag"
+git push origin "$tag"
+```

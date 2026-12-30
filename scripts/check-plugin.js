@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {readdirSync, mkdtempSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
+import {copyFileSync, readdirSync, mkdtempSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 const id = 'wechat-openclaw';
@@ -28,6 +28,7 @@ try {
   assert.equal(plugin.activated,true);
   assert.equal(plugin.rootDir,join(dir,'package'));
   assert.deepEqual(plugin.channelIds,[id]);
+  if (process.argv[2]) copyFileSync(join(dir,filename),join(process.argv[2],filename));
   console.log('OpenClaw loaded',filename,'and registered',id);
 } finally {
   rmSync(dir,{recursive:true,force:true});
