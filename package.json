@@ -1,5 +1,6 @@
 {
   "name": "wechat-openclaw",
+  "version": "0.2.0",
   "type": "module",
   "engines": {
     "node": ">=24.16.0 <25 || >=26.1.0"
@@ -8,37 +9,79 @@
     "login": "node main.js login",
     "start": "node main.js start",
     "test": "node --test",
-    "check": "tsc --allowJs --checkJs --noEmit --skipLibCheck --module nodenext --target es2024 index.js",
+    "check": "tsc --allowJs --checkJs --noEmit --skipLibCheck --module nodenext --target es2024 index.js channel.js setup-entry.js secret-contract-api.js",
     "check:plugin": "node scripts/check-plugin.js"
   },
   "dependencies": {
     "qrcode-terminal": "^0.12.0"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.12.24"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
     "openclaw": "2026.12.24",
     "typescript": "^5.9.3"
   },
-  "version": "0.1.0",
   "openclaw": {
     "extensions": [
       "./index.js"
     ],
+    "setupEntry": "./setup-entry.js",
+    "compat": {
+      "pluginApi": ">=2026.12.24",
+      "minGatewayVersion": "2026.12.24"
+    },
+    "build": {
+      "openclawVersion": "2026.12.24",
+      "pluginSdkVersion": "2026.12.24"
+    },
+    "install": {
+      "npmSpec": "wechat-openclaw",
+      "minHostVersion": ">=2026.12.24",
+      "defaultChoice": "npm"
+    },
     "channel": {
       "id": "wechat-openclaw",
       "label": "WeChat",
       "selectionLabel": "WeChat (iLink)",
       "docsPath": "/channels/wechat-openclaw",
-      "blurb": "Private iLink text replies"
+      "blurb": "Private iLink text replies",
+      "setup": {
+        "fields": [
+          {
+            "key": "stateDir",
+            "kind": "string",
+            "cli": {
+              "flags": "--state-dir <path>",
+              "description": "绑定目录（绝对路径，内含 account.json）"
+            }
+          },
+          {
+            "key": "verifyPin",
+            "kind": "boolean",
+            "cli": {
+              "flags": "--verify-pin",
+              "negatedFlags": "--no-verify-pin",
+              "description": "扫码登录时主动请求微信出示 PIN"
+            }
+          }
+        ]
+      }
     }
   },
   "files": [
     "index.js",
+    "channel.js",
+    "setup-entry.js",
+    "secret-contract-api.js",
     "bridge.js",
     "state.js",
     "main.js",
     "login.js",
-    "openclaw.plugin.json"
+    "openclaw.plugin.json",
+    "assets/icon.png",
+    "assets/activity.svg"
   ],
   "description": "OpenClaw channel for private WeChat iLink text messages with QR login and final-only replies",
   "repository": {

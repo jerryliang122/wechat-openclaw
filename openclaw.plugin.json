@@ -1,15 +1,35 @@
 {
   "id": "wechat-openclaw",
   "name": "WeChat iLink",
+  "description": "OpenClaw channel for private WeChat iLink text messages with QR login and final-only replies",
+  "version": "0.2.0",
   "categories": ["channels"],
   "channels": ["wechat-openclaw"],
+  "homepage": "https://weixin.qq.com/",
+  "privacyPolicyUrl": "https://weixin.qq.com/cgi-bin/readtemplate?t=weixin_agreement&s=privacy",
+  "termsOfServiceUrl": "https://weixin.qq.com/cgi-bin/readtemplate?t=weixin_agreement&s=default",
   "configSchema": {"type":"object","properties":{},"additionalProperties":false},
   "channelConfigs": {
     "wechat-openclaw": {
+      "label": "WeChat (iLink)",
+      "description": "本人微信私聊文本，仅回传最终回答",
       "schema": {
         "type":"object",
-        "properties":{"verifyPin":{"type":"boolean"},"enabled":{"type":"boolean"},"stateDir":{"type":"string","minLength":1}},
+        "properties":{
+          "enabled":{"type":"boolean"},
+          "stateDir":{"type":"string","minLength":1},
+          "verifyPin":{"type":"boolean"},
+          "dmPolicy":{"type":"string","enum":["allowlist","open","disabled"]},
+          "allowFrom":{"type":"array","items":{"type":"string"}}
+        },
         "additionalProperties":false
+      },
+      "uiHints": {
+        "enabled": {"label":"启用渠道"},
+        "stateDir": {"label":"绑定目录（绝对路径）","placeholder":"/home/USER/.openclaw/wechat-private"},
+        "verifyPin": {"label":"主动请求微信出示 PIN"},
+        "dmPolicy": {"label":"私聊策略"},
+        "allowFrom": {"label":"额外允许的发送方 ID"}
       }
     }
   }

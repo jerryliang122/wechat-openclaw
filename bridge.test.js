@@ -28,7 +28,7 @@ test('本人扫码，二维码查询参数编码，未发送鉴权令牌', async
 
 test('过滤群聊、非本人、机器人和重复消息，回复携带上下文，下一轮沿用游标', async t => {
   const calls = simulate(t,{msgs:[{...message,group_id:'g'},{...message,from_user_id:'other'},
-    {...message,message_type:2},message,message],get_updates_buf:'next'},{},answer,{ret:0},{msgs:[]});
+    {...message,message_type:2},message,message],get_updates_buf:'next'},{},answer,{ret:0,message_id:'7538142063337106440'},{msgs:[]});
   let saved;
   await poll({...account},'gw',gateway,a => saved=structuredClone(a));
   await poll(saved,'gw',gateway,()=>{});
@@ -49,9 +49,36 @@ test('发送失败时不推进游标', async t => {
   assert.equal(calls.at(-1).data.status,2);
 });
 
-test('会话失效即停止', async t => {
+test('errcode -14 触发一小时会话暂停，不再判定登录失效', async t => {
+  const {resetSessionPause, sessionPauseRemaining} = await import('./bridge.js');
+  t.after(() => resetSessionPause());
   simulate(t,{errcode:-14});
-  await assert.rejects(poll({...account},'gw',gateway,assert.fail),/登录失效/);
+  await assert.rejects(poll({...account},'gw',gateway,assert.fail), error => error.paused === true);
+  assert.ok(sessionPauseRemaining() > 59 * 60_000);
+  // 暂停期间不再发出任何请求。
+  const calls = simulate(t,{ret:0});
+  await assert.rejects(poll({...account},'gw',gateway,assert.fail), /暂停/);
+  assert.equal(calls.length,0);
+});
+
+test('遵循服务端建议的长轮询超时', async t => {
+  const timeouts = [];
+  t.mock.method(AbortSignal,'timeout',ms => { timeouts.push(ms); return new AbortController().signal; });
+  const saved = {...account};
+  simulate(t,{msgs:[],longpolling_timeout_ms:20000,get_updates_buf:'next'},{msgs:[]});
+  await poll(saved,'gw',gateway,a => Object.assign(saved,a));
+  await poll(saved,'gw',gateway,()=>{});
+  assert.deepEqual(timeouts,[35000,20000]);
+});
+
+test('生命周期通知只带 base_info', async t => {
+  const {notifyStart, notifyStop} = await import('./bridge.js');
+  const calls = simulate(t,{ret:0},{ret:0});
+  await notifyStart(account);
+  await notifyStop(account);
+  assert.deepEqual(calls.map(c=>c.url.split('/').at(-1)),['notifystart','notifystop']);
+  assert.deepEqual(Object.keys(calls[0].data),['base_info']);
+  assert.deepEqual(calls[0].data,calls[1].data);
 });
 
 test('只合并最终回答的文本，开始和结束输入各一次', async t => {
@@ -62,7 +89,7 @@ test('只合并最终回答的文本，开始和结束输入各一次', async t 
       {type:'output_text',text:'第一段'}, {type:'reasoning',text:'内部'},
       {type:'output_text',text:'第二段'}]}
   ]};
-  const calls = simulate(t,{msgs:[message]},{typing_ticket:'ticket'},{},result,{ret:0},{});
+  const calls = simulate(t,{msgs:[message]},{typing_ticket:'ticket'},{},result,{ret:0,message_id:'7538142063337106440'},{});
   await poll({...account},'gw',gateway,()=>{});
   assert.deepEqual(calls.map(c=>c.url.split('/').at(-1)),
     ['getupdates','getconfig','sendtyping','responses','sendmessage','sendtyping']);
@@ -70,11 +97,12 @@ test('只合并最终回答的文本，开始和结束输入各一次', async t 
   assert.equal(calls[2].data.status,1);
   assert.equal(calls[3].data.stream,false);
   assert.equal(calls[4].data.msg.item_list[0].text_item.text,'第一段\n第二段');
+  assert.match(calls[4].data.msg.run_id,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
   assert.equal(calls[5].data.status,2);
 });
 
 test('输入状态不可用且任务失败时只发送一次提示，跳过重复消息', async t => {
-  const calls = simulate(t,{msgs:[message,message]},{ret:-2},{...answer,status:'failed'},{ret:0});
+  const calls = simulate(t,{msgs:[message,message]},{ret:-2},{...answer,status:'failed'},{ret:0,message_id:'7538142063337106440'});
   await poll({...account},'gw',gateway,()=>{});
   assert.equal(calls.length,4);
   assert.match(calls.at(-1).data.msg.item_list[0].text_item.text,/无法获取最终结果/);
@@ -108,4 +136,30 @@ test('默认不主动要求 PIN，换码最多三张',async t=>{
   await assert.rejects(login(()=>{},()=>{}),/稍后重新登录/);
   assert.deepEqual(calls[0].data,{local_token_list:[]});
   assert.equal(calls.length,6);
+});
+
+test('静默丢弃（ret=0 无 message_id）不中断轮询，游标照常推进', async t => {
+  const calls = simulate(t,{msgs:[message], get_updates_buf:'next'},{typing_ticket:'ticket'},{},
+    answer,{ret:0},{});
+  let saved;
+  await poll({...account},'gw',gateway,a => saved=structuredClone(a));
+  assert.deepEqual(calls.map(c=>c.url.split('/').at(-1)),
+    ['getupdates','getconfig','sendtyping','responses','sendmessage','sendtyping']);
+  assert.equal(saved.cursor,'next');
+});
+
+test('投递凭据取服务端 message_id，uint64 不丢精度', async t => {
+  const {sendText} = await import('./bridge.js');
+  t.mock.method(globalThis,'fetch',async () =>
+    new Response('{"ret":0,"message_id":7538142063337106441}',{headers:{'content-type':'application/json'}}));
+  const id = await sendText({...account, context_token:'ctx', last_inbound_at:Date.now()},'你好');
+  assert.equal(id,'7538142063337106441');
+});
+
+test('HTTP 200 空响应体按未送达处理', async t => {
+  const {sendText, DeliveryDroppedError} = await import('./bridge.js');
+  t.mock.method(globalThis,'fetch',async () => new Response('',{status:200}));
+  await assert.rejects(
+    sendText({...account, context_token:'ctx', last_inbound_at:Date.now()},'你好'),
+    error => error instanceof DeliveryDroppedError && error.dropped === true);
 });
